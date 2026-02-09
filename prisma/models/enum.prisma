@@ -1,0 +1,25 @@
+enum Role {
+  ADMIN
+  HR
+  MANAGER
+  EMPLOYEE
+}
+
+enum EmployeeStatus {
+  ACTIVE       //user is active in company
+  INACTIVE     // user is exist in company but not work in company(leave case)
+  RESIGNED     // user leave the company
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LEAVE
+  LATE
+}
+
+enum WorkingType {
+  FULL_TIME
+  HALF_DAY
+  PART_TIME
+}

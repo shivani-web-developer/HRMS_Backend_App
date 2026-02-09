@@ -1,0 +1,20 @@
+model Attendance {
+  id               String   @id @default(uuid())
+  employeeId       String
+  punchDate        DateTime @db.Date
+  punchIn          DateTime
+  punchInLocation  String?
+  punchOut         DateTime?
+  punchOutLocation String?
+  status           AttendanceStatus @default(PRESENT)
+  workingHours     Float?
+  workingType      WorkingType?
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, punchDate]) // 🔥 IMPORTANT
+  @@index([employeeId])
+  }

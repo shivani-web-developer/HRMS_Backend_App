@@ -1,0 +1,4 @@
+model Counter {
+  id    String @id
+  value Int
+}

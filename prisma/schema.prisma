@@ -1,0 +1,129 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// === AUTO-GENERATED MODELS (DO NOT EDIT BELOW) ===
+
+model Attendance {
+  id               String           @id @default(uuid())
+  employeeId       String
+  punchDate        DateTime         @db.Date
+  punchIn          DateTime
+  punchInLocation  String?
+  punchOut         DateTime?
+  punchOutLocation String?
+  status           AttendanceStatus @default(PRESENT)
+  workingHours     Float?
+  workingType      WorkingType?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, punchDate]) // 🔥 IMPORTANT
+  @@index([employeeId])
+}
+
+model Counter {
+  id    String @id
+  value Int
+}
+
+model Department {
+  id           String        @id @default(uuid())
+  DepartmentId String        @unique
+  name         String        @unique
+  description  String?
+  designation  Designation[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Head of Department (ONE employee)
+  headOfDeptId String?   @unique
+  headOfDept   Employee? @relation("HeadOfDepartment", fields: [headOfDeptId], references: [id])
+
+  // Department employees (MANY)
+  employees Employee[] @relation("DepartmentEmployees")
+}
+
+model Designation {
+  id              String     @id @default(uuid())
+  DesignationCode String     @unique
+  name            String
+  departmentId    String
+  department      Department @relation(fields: [departmentId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  employees Employee[]
+
+  @@unique([departmentId, name])
+}
+
+model Employee {
+  id               String  @id @default(uuid())
+  employeeCode     String  @unique
+  email            String  @unique
+  password         String
+  firstName        String
+  lastName         String?
+  phone            String
+  alternativePhone String?
+
+  role          Role
+  status        EmployeeStatus
+  joiningDate   DateTime
+  designationId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Employee belongs to department
+  departmentId String?
+  department   Department? @relation("DepartmentEmployees", fields: [departmentId], references: [id])
+
+  // Employee can be head of department
+  headedDepartment Department?  @relation("HeadOfDepartment")
+  designation      Designation? @relation(fields: [designationId], references: [id])
+  attendances      Attendance[]
+}
+
+enum Role {
+  ADMIN
+  HR
+  MANAGER
+  EMPLOYEE
+}
+
+enum EmployeeStatus {
+  ACTIVE //user is active in company
+  INACTIVE // user is exist in company but not work in company(leave case)
+  RESIGNED // user leave the company
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LEAVE
+  LATE
+}
+
+enum WorkingType {
+  FULL_TIME
+  HALF_DAY
+  PART_TIME
+}
