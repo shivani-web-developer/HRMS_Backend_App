@@ -79,7 +79,7 @@ export class AuthService {
     }
 
     if (employee.status !== EmployeeStatus.ACTIVE) {
-      throw new UnauthorizedException('Employee is inactive');
+      throw new UnauthorizedException('Employee is Inactive');
     }
 
     const isPasswordValid = await bcrypt.compare(

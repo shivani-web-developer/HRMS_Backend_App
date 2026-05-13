@@ -27,7 +27,7 @@ async punchIn(dto: PunchInDto) {
 
     const punchIn = buildDateTime(dto.date, dto.time);
     const status = calculateStatus(punchIn);
-
+    
     return this.prisma.attendance.create({
       data: {
         employeeId: dto.employeeId,

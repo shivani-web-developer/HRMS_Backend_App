@@ -1,25 +1,45 @@
 import { AttendanceStatus, WorkingType } from "@prisma/client";
 
 // Office constants
-export const OFFICE_START_TIME = 10; // 10 AM IST
-export const OFFICE_END_TIME = 18;  // 6 PM IST
+export const OFFICE_START_TIME = 10; // 10 AM
+export const OFFICE_END_TIME = 18;  // 6 PM
 export const GRACE_TIME_HOURS = 1;  // 1 hour grace
 export const OFFICE_WORKING_HOURS = 8;
 
 /** Convert dd-mm-yyyy to UTC Date at start of day */
 export function parseDDMMYYYY(date: string): Date {
-  const [dd, mm, yyyy] = date.split('-').map(Number);
-  return new Date(Date.UTC(yyyy, mm - 1, dd, 0, 0, 0)); // UTC midnight
+  if (!date || typeof date !== 'string') {
+    throw new Error(`Invalid date string: ${date}`);
+  }
+
+  const parts = date.split('-');
+  if (parts.length !== 3) {
+    throw new Error(`Invalid date format. Expected dd-mm-yyyy, got: ${date}`);
+  }
+
+  const [dd, mm, yyyy] = parts.map(Number);
+  
+  if (isNaN(dd) || isNaN(mm) || isNaN(yyyy)) {
+    throw new Error(`Invalid date values in: ${date}`);
+  }
+
+  const parsedDate = new Date(Date.UTC(yyyy, mm - 1, dd, 0, 0, 0));
+  
+  if (isNaN(parsedDate.getTime())) {
+    throw new Error(`Could not parse date: ${date}`);
+  }
+
+  return parsedDate;
 }
 
-/** Convert dd-mm-yyyy + HH:mm to UTC Date for DB storage */
+/** Convert dd-mm-yyyy + HH:mm to DateTime (store local time as UTC) */
 export function buildDateTime(date: string, time: string): Date {
   const [dd, mm, yyyy] = date.split('-').map(Number);
   const [hh, min] = time.split(':').map(Number);
 
-  // Convert local IST time to UTC for storage
-  const local = new Date(yyyy, mm - 1, dd, hh, min, 0); // local browser/server time
-  return new Date(local.getTime() - local.getTimezoneOffset() * 60000); // convert to UTC
+  // Create date with the exact time provided (no timezone conversion)
+  // This stores 12:30 as 12:30 UTC in the database
+  return new Date(Date.UTC(yyyy, mm - 1, dd, hh, min, 0, 0));
 }
 
 /** Calculate working hours in decimal */
@@ -28,19 +48,26 @@ export function calculateWorkingHours(punchIn: Date, punchOut: Date): number {
   return Number((diffMs / (1000 * 60 * 60)).toFixed(2));
 }
 
-/** Convert UTC Date to IST hours for status calculation */
-function getISTHours(date: Date): number {
-  const istDate = new Date(date.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
-  return istDate.getHours();
-}
-
-/** Calculate attendance status based on punch-in IST time */
 export function calculateStatus(punchIn: Date): AttendanceStatus {
-  const hour = getISTHours(punchIn);
+  if (!punchIn || isNaN(punchIn.getTime())) {
+    return AttendanceStatus.ABSENT;
+  }
 
-  if (hour <= OFFICE_START_TIME + GRACE_TIME_HOURS) return AttendanceStatus.PRESENT;
-  if (hour > OFFICE_END_TIME) return AttendanceStatus.ABSENT;
+  // READ AS UTC because you STORED as UTC
+  const hours = punchIn.getUTCHours();
+  const minutes = punchIn.getUTCMinutes();
 
+  const punchMinutes = hours * 60 + minutes;
+  const officeStartMinutes = OFFICE_START_TIME * 60;
+  const officeEndMinutes = OFFICE_END_TIME * 60;
+  const graceMinutes = GRACE_TIME_HOURS * 60;
+
+  if (punchMinutes <= officeStartMinutes + graceMinutes) {
+    return AttendanceStatus.PRESENT;
+  }
+  if (punchMinutes > officeEndMinutes) {
+    return AttendanceStatus.ABSENT;
+  }
   return AttendanceStatus.LATE;
 }
 
@@ -49,25 +76,4 @@ export function calculateWorkingType(hours: number): WorkingType {
   if (hours >= OFFICE_WORKING_HOURS) return WorkingType.FULL_TIME;
   if (hours >= OFFICE_WORKING_HOURS / 2) return WorkingType.HALF_DAY;
   return WorkingType.PART_TIME;
-}
-
-/** Convert UTC Date to displayable IST time string (HH:mm) */
-export function formatISTTime(date?: Date): string {
-  if (!date) return '-';
-  return new Date(date).toLocaleTimeString('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Kolkata',
-  });
-}
-
-/** Convert UTC Date to displayable IST date string (dd-mm-yyyy) */
-export function formatISTDate(date?: Date): string {
-  if (!date) return '-';
-  const d = new Date(date).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' });
-  const dt = new Date(d);
-  const day = dt.getDate().toString().padStart(2, '0');
-  const month = (dt.getMonth() + 1).toString().padStart(2, '0');
-  const year = dt.getFullYear();
-  return `${day}-${month}-${year}`;
 }
